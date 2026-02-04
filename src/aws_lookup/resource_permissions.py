@@ -50,13 +50,26 @@ class AWSResourcePermissions:
         instance_profiles = self._ws.instance_profiles.list()
         result_instance_profiles = []
         for instance_profile in instance_profiles:
-            if not instance_profile.iam_role_arn:
-                # Derive role ARN by replacing 'instance-profile' with 'role'
-                instance_profile.iam_role_arn = instance_profile.instance_profile_arn.replace(
-                    "instance-profile", "role"
-                )
+            # Extract the instance profile name from the ARN using the AWSResources regex.
+            profile_name = None
+            profile_match = re.match(AWSResources.ROLE_NAME_REGEX, instance_profile.instance_profile_arn)
+            if profile_match:
+                profile_name = profile_match.group(1)
+            else:
+                # Fallback: use the text after the last '/'
+                if "/" in instance_profile.instance_profile_arn:
+                    profile_name = instance_profile.instance_profile_arn.split("/")[-1]
+
+            # Query AWS to determine the actual role ARN attached to the instance profile.
+            resolved_role_arn = None
+            if profile_name:
+                resolved_role_arn = self._aws_resources.get_instance_profile_role_arn(profile_name)
+
+            # Prefer the resolved role ARN from AWS if available; otherwise keep provided value (might be None).
+            final_role_arn = resolved_role_arn if resolved_role_arn is not None else instance_profile.iam_role_arn
+
             result_instance_profiles.append(
-                AWSInstanceProfile(instance_profile.instance_profile_arn, instance_profile.iam_role_arn)
+                AWSInstanceProfile(instance_profile.instance_profile_arn, final_role_arn)
             )
 
         return result_instance_profiles
