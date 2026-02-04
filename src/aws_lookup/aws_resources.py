@@ -68,3 +68,23 @@ class AWSResources:
             return None
 
         return instance_profile["InstanceProfile"]["Arn"]
+
+    def get_instance_profile_role_arn(self, instance_profile_name: str) -> str | None:
+        """Get the IAM Role ARN attached to an instance profile by name.
+
+        Returns the first attached role's ARN, or None if the profile is not found
+        or has no roles attached.
+        """
+        instance_profile = self._run_json_command(
+            f"iam get-instance-profile --instance-profile-name {instance_profile_name}"
+        )
+
+        if not instance_profile:
+            return None
+
+        roles = instance_profile.get("InstanceProfile", {}).get("Roles", [])
+        if not roles:
+            return None
+
+        # Return the first attached role's ARN
+        return roles[0].get("Arn")
