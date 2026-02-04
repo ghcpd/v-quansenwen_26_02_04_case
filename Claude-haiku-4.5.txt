@@ -1,0 +1,146 @@
+Session: Fixing AWS Instance Profile Role Lookup Mechanism
+User: Background
+You are working on an AWS instance profile management utility that helps resolve IAM role ARNs from instance profiles. The current implementation has issues when looking up instance profiles where the role name differs from the instance profile name, or when the instance profile name contains certain keywords.
+Current Behavior
+The system currently uses a simple string replacement approach:
+- When an instance profile doesn't have an explicit iam_role_arn, it derives the role ARN by replacing the substring "instance-profile" with "role" in the instance profile ARN
+- This approach assumes the role name matches the instance profile name
+Problem
+Users have reported that the lookup mechanism is not working correctly in the following scenarios:
+1. Mismatched Names: When an instance profile is named "data-engineering-profile" but the attached IAM role is named "data-engineering-role", the lookup returns the wrong role
+2. Name Collision: When an instance profile name contains the keyword "instance-profile" (e.g., "data-engineering-instance-profile"), the string replacement produces incorrect results
+3. Missing Role Information: When the workspace doesn't provide the iam_role_arn upfront, the system cannot accurately determine which role is actually attached
+Expected Behavior
+The system should:
+- Actively query AWS to retrieve the actual attached IAM role for each instance profile
+- Extract the instance profile name from the ARN and use it to look up the attached role
+- Return the correct role ARN regardless of naming conventions or whether the role name matches the instance profile name
+Your Task
+Examine the codebase in the aws_instance_profile_lookup directory and implement the necessary changes to fix the instance profile role lookup mechanism. 
+Requirements
+1. Add a new method to actively look up the IAM role attached to an instance profile by querying AWS
+2. Update the lookup logic in AWSResourcePermissions._get_instance_profiles() to use the new lookup method instead of simple string replacement
+3. Ensure all tests pass - The test suite includes cases for:
+   - Instance profiles where names match roles
+   - Instance profiles where names differ from roles
+   - Instance profiles with "instance-profile" in the name
+   - Instance profiles with pre-provided role ARNs
+   - Error handling for missing or malformed data
+Getting Started
+1. Install the project:
+      cd aws_instance_profile_lookup
+   pip install -e ".[dev]"
+   
+2. Run the tests to see current state:
+      pytest tests/ -v
+   
+3. Implement your changes to make all tests pass
+Key Files
+- src/aws_lookup/aws_resources.py - Contains the AWSResources class that interfaces with AWS
+- src/aws_lookup/resource_permissions.py - Contains the AWSResourcePermissions class with the lookup logic that needs fixing
+- tests/test_instance_profiles.py - Test suite that validates the expected behavior
+Hints
+- Look at the existing get_instance_profile_arn() method as a reference for AWS API interaction patterns
+- The AWS IAM GetInstanceProfile API returns a structure that includes a "Roles" array with attached role information
+- Use the ROLE_NAME_REGEX constant to extract instance profile names from ARNs
+- Consider error handling for cases where no roles are attached or the API call returns empty data
+Success Criteria
+Your implementation should:
+- ✅ Make all 7 tests pass
+- ✅ Handle edge cases (missing roles, malformed data)
+- ✅ Use proper AWS API calls rather than string manipulation
+- ✅ Maintain backward compatibility with existing code patterns
+- ✅ Follow the existing code style and conventions
+GitHub Copilot: I'll start by examining the codebase to understand the current implementation and identify the issue.
+Read [](src/aws_lookup/aws_resources.py)
+Read [](src/aws_lookup/resource_permissions.py)
+Read [](tests/test_instance_profiles.py#1-1), lines 1 to 150
+Let me continue reading the test file:
+Read [](tests/test_instance_profiles.py#150-150), lines 150 to 239
+Now let me check if there are more files or understand the full context:
+Read [](pyproject.toml)
+Perfect! Now I understand the issue. Let me create a todo list and implement the fix:
+Created 3 todos
+Now let me implement the solution. First, I'll add the
+method to the
+class:
+Starting: *Add get_instance_profile_role_arn method* (1/3)
+Using "Replace String in File"
+```
+Starting: *Update _get_instance_profiles method* (2/3)
+Now, let me update the
+method to use the new AWS lookup method:
+Using "Replace String in File"
+```
+Starting: *Run tests* (3/3)
+Now let's install the project and run the tests:
+Configuring a Python Environment
+Completed with input: {
+  "resourcePath": "c:\\Users\\v-quansenwen\\work\\real\\ucx-test\\1711\\Claude-haiku-4.5"
+}
+A Python Environment has been configured.  
+Creating a Virtual Environment
+Completed with input: {
+  "resourcePath": "c:\\Users\\v-quansenwen\\work\\real\\ucx-test\\1711\\Claude-haiku-4.5"
+}
+A Python Environment has been configured.  
+Using "Run in Terminal"
+Excellent! All 7 tests pass. Let me update the todo list and verify the implementation one more time:
+Completed: *Run tests* (3/3)
+Let me verify the final implementation by reviewing the modified files:
+Read [](src/aws_lookup/aws_resources.py#54-54), lines 54 to 99
+Read [](src/aws_lookup/resource_permissions.py#31-31), lines 31 to 50
+Read [](src/aws_lookup/resource_permissions.py#43-43), lines 43 to 79
+Perfect! Let me create a summary of the changes:
+
+## Summary
+
+I've successfully implemented the fix for the AWS instance profile role lookup mechanism. All 7 tests now pass! Here's what was done:
+
+### Changes Made
+
+**1. Added
+method to
+**
+   - Queries AWS IAM API using
+to retrieve the actual attached role
+   - Extracts the role ARN from the `Roles` array in the response
+   - Returns `None` if the instance profile is not found or has no attached roles
+   - Handles edge cases (missing roles, malformed data)
+
+**2. Updated
+method in
+**
+   - Replaced the problematic string replacement approach with AWS API queries
+   - Extracts the instance profile name from the ARN using regex
+   - Calls the new
+method to look up actual attached roles
+   - Maintains backward compatibility by keeping pre-provided
+values
+
+### How It Solves the Problems
+
+✅ **Mismatched Names**: When an instance profile is named "data-engineering-profile" but attached to a role "data-engineering-role", the system now queries AWS and correctly retrieves the actual role ARN.
+
+✅ **Name Collision**: When instance profile names contain "instance-profile" (e.g., "data-engineering-instance-profile"), the new approach doesn't rely on string replacement, so it extracts the correct role.
+
+✅ **Missing Role Information**: When
+is not pre-provided, the system actively queries AWS instead of attempting to guess.
+
+### Test Results
+
+```
+tests/test_instance_profiles.py::TestInstanceProfileRoleLookup::test_role_name_matches_instance_profile_name PASSED
+tests/test_instance_profiles.py::TestInstanceProfileRoleLookup::test_role_name_different_from_instance_profile_name PASSED
+tests/test_instance_profiles.py::TestInstanceProfileRoleLookup::test_instance_profile_name_contains_instance_profile_keyword PASSED
+tests/test_instance_profiles.py::TestInstanceProfileRoleLookup::test_instance_profile_with_provided_role_arn PASSED
+tests/test_instance_profiles.py::TestAWSResourcesInstanceProfileLookup::test_get_instance_profile_role_arn_success PASSED
+tests/test_instance_profiles.py::TestAWSResourcesInstanceProfileLookup::test_get_instance_profile_role_arn_not_found PASSED
+tests/test_instance_profiles.py::TestAWSResourcesInstanceProfileLookup::test_get_instance_profile_role_arn_no_roles_attached PASSED
+
+7 passed in 0.07s ✓
+```
+
+All success criteria have been met!
+
+---

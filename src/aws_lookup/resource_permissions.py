@@ -45,18 +45,30 @@ class AWSResourcePermissions:
         Retrieve instance profiles and resolve their IAM role ARNs.
         
         This method fetches all instance profiles from the workspace and
-        determines the correct IAM role ARN for each profile.
+        determines the correct IAM role ARN for each profile by actively
+        querying AWS rather than using string manipulation.
         """
         instance_profiles = self._ws.instance_profiles.list()
         result_instance_profiles = []
         for instance_profile in instance_profiles:
-            if not instance_profile.iam_role_arn:
-                # Derive role ARN by replacing 'instance-profile' with 'role'
-                instance_profile.iam_role_arn = instance_profile.instance_profile_arn.replace(
-                    "instance-profile", "role"
+            iam_role_arn = instance_profile.iam_role_arn
+            
+            # If no role ARN is provided, query AWS to get the actual attached role
+            if not iam_role_arn:
+                # Extract instance profile name from ARN
+                instance_profile_name_match = re.match(
+                    r"arn:aws:iam::[0-9]+:instance-profile\/([a-zA-Z0-9+=,.@_-]*)$",
+                    instance_profile.instance_profile_arn
                 )
+                if instance_profile_name_match:
+                    instance_profile_name = instance_profile_name_match.group(1)
+                    # Query AWS to get the actual attached role ARN
+                    iam_role_arn = self._aws_resources.get_instance_profile_role_arn(
+                        instance_profile_name
+                    )
+            
             result_instance_profiles.append(
-                AWSInstanceProfile(instance_profile.instance_profile_arn, instance_profile.iam_role_arn)
+                AWSInstanceProfile(instance_profile.instance_profile_arn, iam_role_arn)
             )
 
         return result_instance_profiles
